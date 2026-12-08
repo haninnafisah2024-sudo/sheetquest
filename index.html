@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sheet Quest: Petualangan Spreadsheet</title>
+    <!-- Menggunakan Tailwind CSS untuk tata letak responsif dan modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter & JetBrains Mono untuk tampilan angka/rumus spreadsheet yang tajam -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Tone.js untuk efek suara sintetis tanpa file eksternal -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+            color: #1e293b;
+            overflow-x: hidden;
+        }
+
+        .font-mono-code {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Gaya Tabel Spreadsheet Otentik */
+        .sheet-table {
+            border-collapse: collapse;
+            width: 100%;
+            background-color: #ffffff;
+            user-select: none;
+        }
+
+        .sheet-table th, .sheet-table td {
+            border: 1px solid #cbd5e1;
+            padding: 8px 12px;
+            font-size: 0.875rem;
+            transition: background-color 0.2s, box-shadow 0.2s;
+        }
+
+        .sheet-col-header {
+            background-color: #f1f5f9;
+            color: #475569;
+            font-weight: 700;
+            text-align: center;
+            font-size: 0.75rem;
+            letter-spacing: 0.05em;
+        }
+
+        .sheet-row-header {
+            background-color: #f1f5f9;
+            color: #64748b;
+            font-weight: 600;
+            text-align: center;
+            width: 42px;
+            font-size: 0.75rem;
+        }
+
+        /* Sorotan Sel Target yang Sedang Dikerjakan */
+        .target-cell {
+            background-color: #ecfdf5 !important;
+            border: 2.5px solid #10b981 !important;
+            box-shadow: inset 0 0 0 1px #10b981, 0 0 12px rgba(16, 185, 129, 0.25);
+            position: relative;
+            font-weight: 700;
+            color: #065f46;
+            animation: pulse-cell 2s infinite;
+        }
+
+        .target-cell::after {
+            content: '';
+            position: absolute;
+            bottom: -4px;
+            right: -4px;
+            width: 8px;
+            height: 8px;
+            background-color: #10b981;
+            border: 1.5px solid #ffffff;
+        }
+
+        .target-cell-solved {
+            background-color: #dcfce7 !important;
+            border: 2px solid #16a34a !important;
+            color: #14532d;
+            font-weight: 700;
+            animation: none;
+        }
+
+        .target-cell-error {
+            background-color: #fef2f2 !important;
+            border: 2px solid #ef4444 !important;
+            color: #991b1b;
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes pulse-cell {
+            0%, 100% { box-shadow: inset 0 0 0 1px #10b981, 0 0 8px rgba(16, 185, 129, 0.2); }
+            50% { box-shadow: inset 0 0 0 1px #10b981, 0 0 16px rgba(16, 185, 129, 0.45); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-4px); }
+        }
+
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.95) translateY(8px); }
+            100% { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .animate-pop-in {
+            animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Custom Scrollbar untuk tabel di layar kecil */
+        .table-wrapper::-webkit-scrollbar {
+            height: 8px;
+        }
+        .table-wrapper::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 8px;
+        }
+        .table-wrapper::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 8px;
+        }
+        .table-wrapper::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== LAYAR PEMBUKA (WELCOME SCREEN) ==================== -->
+    <div id="welcome-screen" class="fixed inset-0 z-50 bg-gradient-to-br from-emerald-900 via-teal-800 to-slate-900 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="max-w-2xl w-full bg-white rounded-3xl shadow-2xl overflow-hidden border border-emerald-200/30 animate-pop-in my-auto">
+            <div class="bg-emerald-600 p-6 sm:p-8 text-white relative overflow-hidden">
+                <!-- Dekorasi Grid Latar Belakang -->
+                <div class="absolute inset-0 opacity-10" style="background-image: linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px); background-size: 24px 24px;"></div>
+                <div class="relative z-10 flex items-center gap-3 mb-3">
+                    <span class="bg-emerald-800/60 text-emerald-100 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider border border-emerald-400/30">Simulasi Praktik Data</span>
+                    <span class="bg-amber-400 text-amber-950 text-xs font-bold px-3 py-1 rounded-full">Edisi Kantor Layanan</span>
+                </div>
+                <h1 class="relative z-10 text-3xl sm:text-4xl font-extrabold tracking-tight mb-2">Sheet Quest: Petualangan Spreadsheet</h1>
+                <p class="relative z-10 text-emerald-100 text-sm sm:text-base leading-relaxed">
+                    Selamat datang di <strong>Kantor Layanan Data Nusantara</strong>! Berperanlah sebagai asisten data profesional untuk membantu berbagai klien menyelesaikan masalah perhitungan mereka menggunakan rumus spreadsheet.
+                </p>
+            </div>
+
+            <div class="p-6 sm:p-8 space-y-6">
+                <!-- Input Nama Pemain -->
+                <div>
+                    <label for="player-name-input" class="block text-sm font-bold text-slate-700 mb-2">Masukkan Nama Asisten Data:</label>
+                    <input type="text" id="player-name-input" placeholder="Contoh: Budi Santoso / Siti Aminah" maxlength="25"
+                        class="w-full px-4 py-3 rounded-xl border-2 border-slate-200 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15 outline-none text-slate-800 font-medium transition">
+                </div>
+
+                <!-- Aturan Singkat -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                        <div class="text-2xl mb-1">📊</div>
+                        <h3 class="font-bold text-slate-800 text-sm">Analisis Kasus</h3>
+                        <p class="text-xs text-slate-600 mt-1">Baca permintaan klien, periksa sel target, lalu pilih atau ketik rumus yang tepat.</p>
+                    </div>
+                    <div class="bg-rose-50/70 p-4 rounded-2xl border border-rose-200/80">
+                        <div class="text-2xl mb-1">❤️❤️❤️</div>
+                        <h3 class="font-bold text-slate-800 text-sm">Kepuasan Klien</h3>
+                        <p class="text-xs text-slate-600 mt-1">Kamu punya 3 hati. Jawaban keliru mengurangi 1 hati, namun disertai pembahasan lengkap!</p>
+                    </div>
+                    <div class="bg-amber-50/70 p-4 rounded-2xl border border-amber-200/80">
+                        <div class="text-2xl mb-1">🏆</div>
+                        <h3 class="font-bold text-slate-800 text-sm">Jenjang Karier</h3>
+                        <p class="text-xs text-slate-600 mt-1">Kumpulkan poin dari <em>Magang Data</em> hingga meraih gelar tertinggi <strong>Data Master</strong>.</p>
+                    </div>
+                </div>
+
+                <div class="bg-blue-50 border border-blue-200 rounded-xl p-3.5 flex items-start gap-3">
+                    <span class="text-blue-600 text-lg mt-0.5">💡</span>
+                    <p class="text-xs text-blue-900 leading-relaxed">
+                        <strong>Catatan Pembelajaran:</strong> Permainan ini dirancang sebagai latihan terstruktur sebelum dan sesudah praktik pada aplikasi spreadsheet sungguhan (Microsoft Excel / Google Sheets).
+                    </p>
+                </div>
+
+                <button id="start-game-btn" class="w-full py-4 px-6 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-base sm:text-lg rounded-2xl shadow-lg shadow-emerald-600/25 transition flex items-center justify-center gap-2 cursor-pointer">
+                    <span>Mulai Shift Kerja Sekarang</span>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7l5 5m0 0l-5 5m5-5H6"></path></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== HEADER UTAMA GAME (HUD) ==================== -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand & Identitas -->
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">
+                    fx
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="font-extrabold text-slate-800 text-base sm:text-lg leading-none">Sheet Quest</h1>
+                        <span class="hidden sm:inline-block text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">Kasus <span id="hud-case-num">1</span>/<span id="hud-case-total">10</span></span>
+                    </div>
+                    <p class="text-xs text-slate-500 mt-0.5">Asisten: <span id="hud-player-name" class="font-semibold text-slate-700">Peserta</span></p>
+                </div>
+            </div>
+
+            <!-- Status Karier & Progress Bar -->
+            <div class="flex-1 max-w-md mx-2 hidden md:block">
+                <div class="flex justify-between items-center text-xs mb-1">
+                    <span class="font-bold text-emerald-700 flex items-center gap-1">
+                        <span id="hud-rank-icon">🌱</span>
+                        <span id="hud-rank-title">Magang Data</span>
+                    </span>
+                    <span class="font-mono-code font-semibold text-slate-600"><span id="hud-xp">0</span> XP <span id="hud-next-xp" class="text-slate-400">/ 200</span></span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                    <div id="hud-xp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <!-- Nyawa (Hati), Skor Mobile, & Tombol Panduan -->
+            <div class="flex items-center gap-2 sm:gap-3">
+                <!-- Indikator Hati Kepuasan Klien -->
+                <div class="bg-rose-50 border border-rose-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5" title="Kepuasan Klien (Nyawa)">
+                    <span class="text-xs font-semibold text-rose-700 hidden sm:inline">Kepuasan:</span>
+                    <div id="hud-hearts" class="flex items-center gap-0.5 text-base sm:text-lg">
+                        <span>❤️</span><span>❤️</span><span>❤️</span>
+                    </div>
+                </div>
+
+                <!-- Badge Poin Mobile -->
+                <div class="md:hidden bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-800">
+                    <span id="hud-xp-mobile">0</span> XP
+                </div>
+
+                <!-- Tombol Panduan Rumus (Cheat Sheet) -->
+                <button id="open-guide-btn" class="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-bold text-xs sm:text-sm px-3 py-2 rounded-xl transition flex items-center gap-1.5 cursor-pointer shadow-xs">
+                    <span>📖</span>
+                    <span>Panduan Rumus</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Bar Karier Khusus Layar Mobile -->
+        <div class="md:hidden bg-slate-50 px-4 py-1.5 border-t border-slate-200/80 flex items-center justify-between gap-3">
+            <span class="text-xs font-bold text-emerald-700 truncate" id="hud-rank-mobile">🌱 Magang Data</span>
+            <div class="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden max-w-[140px]">
+                <div id="hud-xp-bar-mobile" class="h-full bg-emerald-500 transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <span class="text-[11px] font-bold text-slate-600">Kasus <span id="hud-case-num-mobile">1</span>/<span id="hud-case-total-mobile">10</span></span>
+        </div>
+    </header>
+
+    <!-- ==================== AREA KERJA UTAMA (WORKSPACE) ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- KOLOM KIRI: KARTU KLIEN & PERMASALAHAN (4 Kolom di Desktop) -->
+        <section class="lg:col-span-4 space-y-4">
+            <!-- Kartu Profil Klien -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-slate-800 px-5 py-3 flex items-center justify-between text-white">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Tiket Layanan Klien</span>
+                    <span id="case-difficulty-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">Tingkat: Mudah</span>
+                </div>
+                
+                <div class="p-5">
+                    <div class="flex items-center gap-3.5 mb-4">
+                        <div id="client-avatar" class="w-14 h-14 rounded-2xl bg-emerald-100 border-2 border-emerald-300 flex items-center justify-center text-3xl shrink-0 shadow-xs">
+                            👩‍💼
+                        </div>
+                        <div>
+                            <h2 id="client-name" class="font-bold text-slate-800 text-base">Bu Ratna (Toko Kue Manis)</h2>
+                            <p id="client-role" class="text-xs text-slate-500 font-medium">Pemilik UMKM Kuliner</p>
+                            <span id="case-topic-tag" class="inline-block mt-1 text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2 py-0.5 rounded-md">
+                                Fokus: Fungsi SUM
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Balon Percakapan Masalah Klien -->
+                    <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/90 relative">
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Permintaan Klien:</p>
+                        <p id="client-problem-text" class="text-sm text-slate-700 leading-relaxed">
+                            "Halo asisten data! Saya butuh menghitung <strong>total seluruh pendapatan</strong> dari Senin sampai Jumat pada sel <code class="bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono-code font-bold">C7</code>. Rumus apa yang harus saya pasang?"
+                        </p>
+                    </div>
+
+                    <!-- Petunjuk Sel Target -->
+                    <div class="mt-4 flex items-center justify-between bg-emerald-50/80 border border-emerald-200 rounded-xl px-4 py-2.5">
+                        <span class="text-xs font-semibold text-emerald-900">Sel Target Aktif:</span>
+                        <span id="target-cell-badge" class="font-mono-code font-extrabold text-sm bg-emerald-600 text-white px-2.5 py-0.5 rounded-lg shadow-xs">C7</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Riwayat Jenjang Karier -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hidden lg:block">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Tangga Karier Asisten Data</h3>
+                <ul id="career-ladder-list" class="space-y-2 text-xs">
+                    <!-- Diisi oleh JavaScript -->
+                </ul>
+            </div>
+        </section>
+
+        <!-- KOLOM KANAN: WORKSPACE SPREADSHEET & PANEL JAWABAN (8 Kolom di Desktop) -->
+        <section class="lg:col-span-8 space-y-4">
+            
+            <!-- Jendela Aplikasi Spreadsheet -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-300 overflow-hidden">
+                <!-- Toolbar Mini Bergaya Spreadsheet -->
+                <div class="bg-slate-100 border-b border-slate-300 px-4 py-2 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-3 h-3 rounded-full bg-rose-400"></span>
+                        <span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                        <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
+                        <span id="sheet-filename" class="ml-2 text-xs font-semibold text-slate-600 truncate">Laporan_Penjualan_Mingguan.xlsx</span>
+                    </div>
+                    <span class="text-[11px] text-slate-500 font-medium hidden sm:inline">Klik sel untuk melihat koordinat</span>
+                </div>
+
+                <!-- Formula Bar (fx) -->
+                <div class="bg-white border-b border-slate-300 px-3 py-2 flex items-center gap-2">
+                    <div id="active-cell-indicator" class="w-14 text-center font-mono-code font-bold text-xs bg-slate-100 border border-slate-300 rounded-lg py-1.5 text-slate-700 shrink-0">
+                        C7
+                    </div>
+                    <div class="text-emerald-600 font-serif italic font-bold text-base px-1 select-none">fx</div>
+                    <div class="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 font-mono-code text-xs sm:text-sm text-slate-800 min-h-[34px] flex items-center overflow-x-auto">
+                        <span id="formula-bar-display" class="text-slate-400 italic">Pilih atau ketik rumus di bawah...</span>
+                    </div>
+                </div>
+
+                <!-- Tabel Spreadsheet Interaktif -->
+                <div class="table-wrapper overflow-x-auto">
+                    <table class="sheet-table" id="spreadsheet-grid">
+                        <!-- Diisi secara dinamis sesuai studi kasus -->
+                    </table>
+                </div>
+            </div>
+
+            <!-- Panel Input Jawaban (Mode Pilihan Ganda & Mode Ketik Manual) -->
+            <div id="answer-panel" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm sm:text-base">Pilih atau Tulis Rumus Spreadsheet</h3>
+                        <p class="text-xs text-slate-500">Gunakan mode pilihan cepat atau uji kemampuan mengetik rumus secara manual.</p>
+                    </div>
+                    
+                    <!-- Toggle Mode Input -->
+                    <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
+                        <button id="mode-choice-btn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition cursor-pointer">
+                            Pilihan Rumus
+                        </button>
+                        <button id="mode-manual-btn" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer">
+                            Ketik Manual ⌨️
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Kontainer Mode Pilihan Ganda -->
+                <div id="choice-input-container" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <!-- Opsi tombol rumus di-render lewat JS -->
+                </div>
+
+                <!-- Kontainer Mode Ketik Manual -->
+                <div id="manual-input-container" class="hidden space-y-3">
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <div class="relative flex-1">
+                            <input type="text" id="manual-formula-input" placeholder="Ketik rumus diawali tanda = (contoh: =SUM(C2:C6))"
+                                class="w-full pl-4 pr-4 py-3 rounded-xl border-2 border-slate-300 focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/15 outline-none font-mono-code text-sm text-slate-800">
+                        </div>
+                        <button id="submit-manual-btn" class="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition shadow-sm cursor-pointer shrink-0">
+                            Terapkan Rumus
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-500">
+                        Tips: Awali dengan tanda sama dengan (<code class="font-mono-code font-bold">=</code>). Gunakan pemisah titik koma (<code class="font-mono-code font-bold">;</code>) atau koma (<code class="font-mono-code font-bold">,</code>), keduanya diterima sistem!
+                    </p>
+                </div>
+            </div>
+
+            <!-- Panel Umpan Balik Edukatif (Muncul setelah menjawab) -->
+            <div id="feedback-panel" class="hidden rounded-2xl shadow-md border-2 p-5 animate-pop-in">
+                <div class="flex items-start gap-4">
+                    <div id="feedback-icon" class="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0">
+                        ✅
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 id="feedback-title" class="font-extrabold text-base sm:text-lg">Tepat Sekali! Klien Sangat Puas!</h3>
+                            <span id="feedback-points-badge" class="text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-600 text-white">+100 XP</span>
+                        </div>
+                        
+                        <div class="mt-2 text-sm space-y-2 leading-relaxed" id="feedback-explanation">
+                            <!-- Penjelasan edukatif -->
+                        </div>
+
+                        <!-- Hasil Kalkulasi di Tabel -->
+                        <div class="mt-3 p-3 bg-white/80 rounded-xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <span>Rumus yang diterapkan pada <strong id="fb-cell-coord" class="font-mono-code">C7</strong>:</span>
+                            <code id="fb-applied-formula" class="font-mono-code font-bold text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-md">=SUM(C2:C6)</code>
+                        </div>
+
+                        <div class="mt-4 flex justify-end">
+                            <button id="next-case-btn" class="px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm rounded-xl transition flex items-center gap-2 cursor-pointer shadow-sm">
+                                <span id="next-case-btn-text">Lanjut ke Klien Berikutnya</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- ==================== MODAL PANDUAN RUMUS (CHEAT SHEET) ==================== -->
+    <div id="guide-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 animate-pop-in">
+            <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-amber-50 rounded-t-3xl">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">📖</span>
+                    <div>
+                        <h2 class="font-extrabold text-slate-800 text-lg">Buku Saku Rumus Spreadsheet</h2>
+                        <p class="text-xs text-slate-600">Buka kapan saja saat bertugas tanpa mengurangi poin!</p>
+                    </div>
+                </div>
+                <button id="close-guide-btn" class="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-600 font-bold cursor-pointer">✕</button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto space-y-3 text-sm">
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-mono-code font-bold text-emerald-700">=SUM(rentang)</span>
+                        <span class="text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">Penjumlahan</span>
+                    </div>
+                    <p class="text-xs text-slate-600">Menjumlahkan seluruh angka dalam rentang sel. Contoh: <code class="font-mono-code text-slate-800">=SUM(C2:C6)</code></p>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-mono-code font-bold text-emerald-700">=AVERAGE(rentang)</span>
+                        <span class="text-[11px] font-semibold bg-blue-100 text-blue-800 px-2 py-0.5 rounded">Rata-rata</span>
+                    </div>
+                    <p class="text-xs text-slate-600">Menghitung nilai rata-rata (mean) dari sekumpulan angka. Contoh: <code class="font-mono-code text-slate-800">=AVERAGE(D2:D6)</code></p>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-mono-code font-bold text-emerald-700">=MAX(rentang) &amp; =MIN(rentang)</span>
+                        <span class="text-[11px] font-semibold bg-purple-100 text-purple-800 px-2 py-0.5 rounded">Tertinggi &amp; Terendah</span>
+                    </div>
+                    <p class="text-xs text-slate-600"><strong>MAX</strong> mencari nilai paling besar, sedangkan <strong>MIN</strong> mencari nilai paling kecil dalam rentang data.</p>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-mono-code font-bold text-emerald-700">=COUNT(rentang) &amp; =COUNTA(rentang)</span>
+                        <span class="text-[11px] font-semibold bg-amber-100 text-amber-800 px-2 py-0.5 rounded">Hitung Jumlah Data</span>
+                    </div>
+                    <p class="text-xs text-slate-600"><strong>COUNT</strong> menghitung sel yang berisi <em>angka</em> saja. <strong>COUNTA</strong> menghitung semua sel yang <em>tidak kosong</em> (teks maupun angka).</p>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-mono-code font-bold text-emerald-700">=IF(syarat; nilai_benar; nilai_salah)</span>
+                        <span class="text-[11px] font-semibold bg-rose-100 text-rose-800 px-2 py-0.5 rounded">Logika Kondisi</span>
+                    </div>
+                    <p class="text-xs text-slate-600">Menguji suatu syarat. Jika terpenuhi menghasilkan nilai pertama, jika tidak menghasilkan nilai kedua. Contoh: <code class="font-mono-code text-slate-800">=IF(C2>=75;"Lulus";"Remedial")</code></p>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-mono-code font-bold text-emerald-700">=COUNTIF(rentang; kriteria) &amp; =SUMIF(...)</span>
+                        <span class="text-[11px] font-semibold bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded">Hitung/Jumlah Bersyarat</span>
+                    </div>
+                    <p class="text-xs text-slate-600"><strong>COUNTIF</strong> menghitung jumlah sel sesuai kriteria. <strong>SUMIF(rentang_kriteria; kriteria; rentang_jumlah)</strong> menjumlahkan angka yang memenuhi kriteria.</p>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="font-mono-code font-bold text-emerald-700">=VLOOKUP(kunci; tabel_referensi; kolom; FALSE)</span>
+                        <span class="text-[11px] font-semibold bg-teal-100 text-teal-800 px-2 py-0.5 rounded">Pencarian Vertikal</span>
+                    </div>
+                    <p class="text-xs text-slate-600">Mencari data pada kolom pertama tabel referensi, lalu mengambil nilai dari nomor kolom yang ditentukan di baris yang sama.</p>
+                </div>
+            </div>
+
+            <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 rounded-b-3xl flex justify-end">
+                <button id="close-guide-btn-bottom" class="px-5 py-2 bg-slate-800 text-white text-xs font-bold rounded-xl cursor-pointer hover:bg-slate-700">Siap, Kembali Bekerja</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MODAL AKHIR PERMAINAN (GAME OVER / VICTORY) ==================== -->
+    <div id="end-modal" class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs hidden items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200 animate-pop-in my-auto">
+            <div id="end-modal-header" class="p-6 sm:p-8 text-center text-white bg-gradient-to-br from-emerald-600 to-teal-700">
+                <div id="end-modal-emoji" class="text-5xl mb-3">🏆</div>
+                <h2 id="end-modal-title" class="text-2xl sm:text-3xl font-extrabold">Shift Kerja Selesai!</h2>
+                <p id="end-modal-subtitle" class="text-sm text-emerald-100 mt-1">Luar biasa! Kamu berhasil melayani semua klien dengan baik.</p>
+            </div>
+
+            <div class="p-6 sm:p-8 space-y-5">
+                <!-- Sertifikat Mini / Kartu Pencapaian -->
+                <div class="bg-gradient-to-br from-amber-50 to-orange-50 border-2 border-amber-300/80 rounded-2xl p-5 text-center relative">
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest text-amber-700 bg-amber-200/70 px-2.5 py-0.5 rounded-full">Kartu Evaluasi Kinerja</span>
+                    <h3 id="cert-player-name" class="text-xl font-extrabold text-slate-800 mt-2">Asisten Data</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Predikat Jenjang Karier Akhir:</p>
+                    <div id="cert-rank-badge" class="inline-block mt-2 px-4 py-1.5 rounded-xl bg-emerald-600 text-white font-extrabold text-base shadow-xs">
+                        👑 Data Master
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 mt-5 pt-4 border-t border-amber-200/80 text-center">
+                        <div>
+                            <div class="text-xs text-slate-500">Total Poin</div>
+                            <div id="cert-total-xp" class="font-extrabold text-slate-800 text-base">1200 XP</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-500">Kasus Tuntas</div>
+                            <div id="cert-cases-solved" class="font-extrabold text-emerald-700 text-base">10 / 10</div>
+                        </div>
+                        <div>
+                            <div class="text-xs text-slate-500">Sisa Hati</div>
+                            <div id="cert-hearts-left" class="font-extrabold text-rose-600 text-base">3 ❤️</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs text-slate-600 leading-relaxed">
+                    <strong>Refleksi Praktik:</strong> Sekarang kamu telah memahami logika fungsi dasar hingga menengah spreadsheet. Cobalah terapkan rumus-rumus tersebut secara langsung pada perangkat lunak pengolah angka di komputermu!
+                </div>
+
+                <button id="restart-game-btn" class="w-full py-3.5 px-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sm:text-base rounded-2xl shadow-md transition cursor-pointer">
+                    🔄 Mainkan Ulang / Latihan Lagi
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== LOGIKA PERMAINAN (JAVASCRIPT) ==================== -->
+    <script>
+        /**
+         * DATA JENJANG KARIER
+         * Menentukan tingkatan karier berdasarkan perolehan XP pemain.
+         */
+        const CAREER_RANKS = [
+            { title: "Magang Data", minXP: 0, maxXP: 199, icon: "🌱" },
+            { title: "Asisten Data Junior", minXP: 200, maxXP: 449, icon: "📋" },
+            { title: "Analis Spreadsheet", minXP: 450, maxXP: 749, icon: "📊" },
+            { title: "Spesialis Data Senior", minXP: 750, maxXP: 1099, icon: "🚀" },
+            { title: "Data Master", minXP: 1100, maxXP: 9999, icon: "👑" }
+        ];
+
+        /**
+         * BANK STUDI KASUS (10 Kasus Bertahap: Mudah -> Menengah -> Mahir)
+         * Mencakup SUM, AVERAGE, MAX, MIN, COUNT, COUNTA, IF, COUNTIF, SUMIF, dan VLOOKUP.
+         */
+        const CASE_STUDIES = [
+            {
+                id: 1,
+                difficulty: "Mudah",
+                topic: "Fungsi SUM",
+                xpReward: 100,
+                fileName: "Omzet_Kedai_Kopi.xlsx",
+                clientName: "Mas Dimas",
+                clientRole: "Pemilik Kedai Kopi Senja",
+                clientAvatar: "👨‍🍳",
+                problemText: "Halo! Saya ingin mengetahui <strong>total omzet penjualan</strong> dari hari Senin hingga Jumat di sel <code class='bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono-code font-bold'>C7</code>. Rumus apa yang paling tepat?",
+                targetCell: "C7",
+                headers: ["A", "B", "C"],
+                rows: [
+                    ["Hari", "Menu Terlaris", "Omzet (Rp)"],
+                    ["Senin", "Kopi Susu Gula Aren", "450.000"],
+                    ["Selasa", "Americano Dingin", "380.000"],
+                    ["Rabu", "Matcha Latte", "520.000"],
+                    ["Kamis", "Kopi Susu Gula Aren", "490.000"],
+                    ["Jumat", "Caramel Macchiato", "660.000"],
+                    ["TOTAL OMZET", "", "?"]
+                ],
+                solvedValue: "2.500.000",
+                correctFormula: "=SUM(C2:C6)",
+                acceptedFormulas: ["=SUM(C2:C6)"],
+                options: [
+                    "=SUM(C2:C6)",
+                    "=AVERAGE(C2:C6)",
+                    "=COUNT(C2:C6)",
+                    "=MAX(C2:C6)"
+                ],
+                explanationCorrect: "Fungsi <strong>=SUM(C2:C6)</strong> menjumlahkan seluruh nilai numerik dari sel C2 sampai C6 sehingga menghasilkan total omzet <strong>Rp 2.500.000</strong>.",
+                explanationWrong: "Untuk menjumlahkan keseluruhan angka dalam satu rentang sel, kita menggunakan fungsi <strong>SUM</strong>. Gunakan tanda titik dua (<code>:</code>) untuk menyatakan rentang dari <code>C2</code> hingga <code>C6</code>, yaitu <code>=SUM(C2:C6)</code>."
+            },
+            {
+                id: 2,
+                difficulty: "Mudah",
+                topic: "Fungsi AVERAGE",
+                xpReward: 110,
+                fileName: "Rekap_Nilai_Informatika.xlsx",
+                clientName: "Bu Sari",
+                clientRole: "Guru Informatika SMA",
+                clientAvatar: "👩‍🏫",
+                problemText: "Selamat pagi! Tolong bantu ibu menghitung <strong>nilai rata-rata ujian praktik</strong> kelima siswa berikut pada sel <code class='bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono-code font-bold'>C7</code>.",
+                targetCell: "C7",
+                headers: ["A", "B", "C"],
+                rows: [
+                    ["NIS", "Nama Siswa", "Nilai Praktik"],
+                    ["1001", "Andi Pratama", "85"],
+                    ["1002", "Bella Safira", "92"],
+                    ["1003", "Candra Wijaya", "78"],
+                    ["1004", "Dina Marlina", "88"],
+                    ["1005", "Eko Saputra", "82"],
+                    ["RATA-RATA KELAS", "", "?"]
+                ],
+                solvedValue: "85",
+                correctFormula: "=AVERAGE(C2:C6)",
+                acceptedFormulas: ["=AVERAGE(C2:C6)"],
+                options: [
+                    "=SUM(C2:C6)",
+                    "=AVERAGE(C2:C6)",
+                    "=MEAN(C2:C6)",
+                    "=MIN(C2:C6)"
+                ],
+                explanationCorrect: "Tepat! Fungsi <strong>=AVERAGE(C2:C6)</strong> menjumlahkan kelima nilai (425) lalu membaginya dengan jumlah siswa (5), menghasilkan rata-rata <strong>85</strong>.",
+                explanationWrong: "Di dalam aplikasi spreadsheet (Excel/Google Sheets), fungsi untuk mencari nilai rata-rata adalah <strong>AVERAGE</strong> (bukan MEAN). Penulisannya adalah <code>=AVERAGE(C2:C6)</code>."
+            },
+            {
+                id: 3,
+                difficulty: "Mudah",
+                topic: "Fungsi MAX",
+                xpReward: 110,
+                fileName: "Skor_Turnamen_Esport.xlsx",
+                clientName: "Kak Rian",
+                clientRole: "Panitia Turnamen Kampus",
+                clientAvatar: "🧑‍💻",
+                problemText: "Kami butuh menampilkan <strong>skor tertinggi</strong> yang diraih peserta babak penyisihan di sel <code class='bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono-code font-bold'>C7</code> untuk papan peringkat utama.",
+                targetCell: "C7",
+                headers: ["A", "B", "C"],
+                rows: [
+                    ["Kode Tim", "Nama Tim", "Total Skor"],
+                    ["TM-01", "Garuda Muda", "1450"],
+                    ["TM-02", "Nusantara Pro", "1890"],
+                    ["TM-03", "Rajawali Squad", "1620"],
+                    ["TM-04", "Elang Hitam", "1740"],
+                    ["TM-05", "Bima Sakti", "1510"],
+                    ["SKOR TERTINGGI", "", "?"]
+                ],
+                solvedValue: "1890",
+                correctFormula: "=MAX(C2:C6)",
+                acceptedFormulas: ["=MAX(C2:C6)"],
+                options: [
+                    "=MIN(C2:C6)",
+                    "=HIGH(C2:C6)",
+                    "=MAX(C2:C6)",
+                    "=SUM(C2:C6)"
+                ],
+                explanationCorrect: "Mantap! Fungsi <strong>=MAX(C2:C6)</strong> secara otomatis memindai seluruh skor dan menemukan nilai tertinggi yaitu <strong>1890</strong> (Nusantara Pro).",
+                explanationWrong: "Untuk mencari nilai paling besar/tertinggi dalam sekumpulan data angka, gunakan fungsi <strong>MAX</strong> (Maximum), yaitu <code>=MAX(C2:C6)</code>."
+            },
+            {
+                id: 4,
+                difficulty: "Mudah",
+                topic: "Fungsi MIN",
+                xpReward: 110,
+                fileName: "Catatan_Waktu_Lari.xlsx",
+                clientName: "Coach Bima",
+                clientRole: "Pelatih Atletik",
+                clientAvatar: "🏃‍♂️",
+                problemText: "Dalam lomba lari 100 meter, pelari terbaik adalah yang memiliki <strong>catatan waktu terendah (tersingkat)</strong>. Tampilkan waktu tercepat di sel <code class='bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono-code font-bold'>C7</code>!",
+                targetCell: "C7",
+                headers: ["A", "B", "C"],
+                rows: [
+                    ["No. Dada", "Nama Atlet", "Waktu (Detik)"],
+                    ["014", "Fajar Nugroho", "11.8"],
+                    ["022", "Gilang Ramadhan", "11.2"],
+                    ["035", "Hendra Setiawan", "12.1"],
+                    ["041", "Irfan Hakim", "11.5"],
+                    ["058", "Joko Susilo", "11.9"],
+                    ["WAKTU TERCEPAT", "", "?"]
+                ],
+                solvedValue: "11.2",
+                correctFormula: "=MIN(C2:C6)",
+                acceptedFormulas: ["=MIN(C2:C6)"],
+                options: [
+                    "=MAX(C2:C6)",
+                    "=MIN(C2:C6)",
+                    "=LOW(C2:C6)",
+                    "=COUNT(C2:C6)"
+                ],
+                explanationCorrect: "Sempurna! Fungsi <strong>=MIN(C2:C6)</strong> mencari nilai terkecil dari rentang waktu lari, yaitu <strong>11.2 detik</strong> milik Gilang Ramadhan.",
+                explanationWrong: "Catatan waktu tercepat berarti angka yang paling kecil/minimum. Oleh karena itu, fungsi yang tepat adalah <strong>MIN</strong>: <code>=MIN(C2:C6)</code>."
+            },
+            {
+                id: 5,
+                difficulty: "Menengah",
+                topic: "Fungsi COUNTA vs COUNT",
+                xpReward: 130,
+                fileName: "Daftar_Hadir_Seminar.xlsx",
+                clientName: "Mbak Nadia",
+                clientRole: "Koordinator Acara",
+                clientAvatar: "👩‍💼",
+                problemText: "Saya ingin menghitung <strong>berapa banyak peserta yang sudah mengisi nama</strong> pada kolom B (dari B2 sampai B6) di sel <code class='bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono-code font-bold'>B7</code>. Hati-hati, datanya berupa teks!",
+                targetCell: "B7",
+                headers: ["A", "B", "C"],
+                rows: [
+                    ["Kursi", "Nama Peserta", "Asal Instansi"],
+                    ["A1", "Rizky Febrian", "SMK Negeri 1"],
+                    ["A2", "Putri Delina", "SMA Merdeka"],
+                    ["A3", "", "(Kosong)"],
+                    ["A4", "Mahalini Raharja", "SMK Telkom"],
+                    ["A5", "Tiara Andini", "SMA Harapan"],
+                    ["JUMLAH HADIR", "?", ""]
+                ],
+                solvedValue: "4",
+                correctFormula: "=COUNTA(B2:B6)",
+                acceptedFormulas: ["=COUNTA(B2:B6)"],
+                options: [
+                    "=COUNT(B2:B6)",
+                    "=COUNTA(B2:B6)",
+                    "=SUM(B2:B6)",
+                    "=AVERAGE(B2:B6)"
+                ],
+                explanationCorrect: "Jeli sekali! Karena kolom B berisi <strong>teks (nama orang)</strong> dan bukan angka, kita wajib memakai <strong>=COUNTA(B2:B6)</strong> yang menghitung semua sel tidak kosong (hasilnya <strong>4</strong>). Jika memakai COUNT, hasilnya akan 0!",
+                explanationWrong: "Perhatikan tipe datanya! <strong>COUNT</strong> hanya menghitung sel yang berisi <em>angka</em>. Untuk menghitung sel berisi <em>teks</em> yang tidak kosong, gunakan <strong>COUNTA</strong>: <code>=COUNTA(B2:B6)</code>."
+            },
+            {
+                id: 6,
+                difficulty: "Menengah",
+                topic: "Fungsi IF (Logika)",
+                xpReward: 140,
+                fileName: "Evaluasi_Target_Sales.xlsx",
+                clientName: "Pak Hendro",
+                clientRole: "Manajer Pemasaran",
+                clientAvatar: "👨‍💼",
+                problemText: "Karyawan mendapat status <strong>\"Bonus\"</strong> jika penjualannya minimal <strong>50</strong> unit (<code>>=50</code>), selain itu <strong>\"Reguler\"</strong>. Tuliskan rumus di sel <code class='bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono-code font-bold'>D2</code> untuk baris pertama (Rina)!",
+                targetCell: "D2",
+                headers: ["A", "B", "C", "D"],
+                rows: [
+                    ["ID", "Nama Sales", "Unit Terjual", "Status Insentif"],
+                    ["S-01", "Rina Kartika", "64", "?"],
+                    ["S-02", "Doni Tata", "42", "Reguler"],
+                    ["S-03", "Siska Kohl", "55", "Bonus"],
+                    ["S-04", "Bayu Skak", "38", "Reguler"]
+                ],
+                solvedValue: "Bonus",
+                correctFormula: '=IF(C2>=50;"Bonus";"Reguler")',
+                acceptedFormulas: ['=IF(C2>=50;"Bonus";"Reguler")', '=IF(C2>=50,"Bonus","Reguler")'],
+                options: [
+                    '=IF(C2>=50;"Bonus";"Reguler")',
+                    '=IF(C2>50;"Reguler";"Bonus")',
+                    '=COUNTIF(C2:C5;">=50")',
+                    '=SUMIF(C2:C5;">=50")'
+                ],
+                explanationCorrect: "Hebat! Struktur <strong>=IF(C2>=50;\"Bonus\";\"Reguler\")</strong> menguji apakah sel C2 (64) lebih besar atau sama dengan 50. Karena benar, sel D2 otomatis terisi <strong>Bonus</strong>.",
+                explanationWrong: "Sintaks fungsi logika IF adalah <code>=IF(uji_logika; nilai_jika_benar; nilai_jika_salah)</code>. Karena syaratnya minimal 50 (<code>C2>=50</code>), rumus yang benar adalah <code>=IF(C2>=50;\"Bonus\";\"Reguler\")</code>."
+            },
+            {
+                id: 7,
+                difficulty: "Menengah",
+                topic: "Fungsi COUNTIF",
+                xpReward: 150,
+                fileName: "Monitoring_Stok_Gudang.xlsx",
+                clientName: "Pak Yanto",
+                clientRole: "Kepala Gudang Logistik",
+                clientAvatar: "👷‍♂️",
+                problemText: "Tolong hitung <strong>berapa banyak jenis barang</strong> yang status stoknya sudah <strong>\"Habis\"</strong> pada rentang <code>D2:D6</code>! Tampilkan jumlahnya di sel <code class='bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono-code font-bold'>D7</code>.",
+                targetCell: "D7",
+                headers: ["A", "B", "C", "D"],
+                rows: [
+                    ["Kode", "Nama Barang", "Sisa", "Status"],
+                    ["BRG-1", "Kertas A4 80gr", "0", "Habis"],
+                    ["BRG-2", "Tinta Printer Hitam", "12", "Aman"],
+                    ["BRG-3", "Map Plastik", "0", "Habis"],
+                    ["BRG-4", "Spidol Boardmarker", "8", "Aman"],
+                    ["BRG-5", "Amplop Coklat", "0", "Habis"],
+                    ["TOTAL BARANG HABIS", "", "", "?"]
+                ],
+                solvedValue: "3",
+                correctFormula: '=COUNTIF(D2:D6;"Habis")',
+                acceptedFormulas: ['=COUNTIF(D2:D6;"Habis")', '=COUNTIF(D2:D6,"Habis")'],
+                options: [
+                    '=COUNT(D2:D6;"Habis")',
+                    '=COUNTIF(D2:D6;"Habis")',
+                    '=SUMIF(D2:D6;"Habis")',
+                    '=IF(D2:D6="Habis";1;0)'
+                ],
+                explanationCorrect: "Tepat sasaran! <strong>=COUNTIF(D2:D6;\"Habis\")</strong> menghitung berapa sel di rentang D2:D6 yang berisi kata \"Habis\", yaitu sebanyak <strong>3</strong> barang.",
+                explanationWrong: "Untuk menghitung jumlah kemunculan data dengan syarat/kriteria tertentu, kita gunakan <strong>COUNTIF(rentang; kriteria)</strong>. Penulisan teks kriteria harus diapit tanda kutip: <code>=COUNTIF(D2:D6;\"Habis\")</code>."
+            },
+            {
+                id: 8,
+                difficulty: "Mahir",
+                topic: "Fungsi SUMIF",
+                xpReward: 160,
+                fileName: "Rekap_Pengeluaran_Divisi.xlsx",
+                clientName: "Bu Maya",
+                clientRole: "Staf Keuangan Kantor",
+                clientAvatar: "👩‍💼",
+                problemText: "Saya perlu menjumlahkan <strong>total biaya khusus untuk divisi \"IT\"</strong> saja! Rentang divisi ada di <code>B2:B6</code> dan nominal biaya di <code>C2:C6</code>. Pasang rumusnya di sel <code class='bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono-code font-bold'>C7</code>.",
+                targetCell: "C7",
+                headers: ["A", "B", "C"],
+                rows: [
+                    ["Tanggal", "Divisi", "Biaya (Rp)"],
+                    ["01/12", "IT", "1.500.000"],
+                    ["02/12", "HRD", "800.000"],
+                    ["03/12", "IT", "2.200.000"],
+                    ["04/12", "Umum", "600.000"],
+                    ["05/12", "IT", "1.300.000"],
+                    ["TOTAL BIAYA DIVISI IT", "", "?"]
+                ],
+                solvedValue: "5.000.000",
+                correctFormula: '=SUMIF(B2:B6;"IT";C2:C6)',
+                acceptedFormulas: ['=SUMIF(B2:B6;"IT";C2:C6)', '=SUMIF(B2:B6,"IT",C2:C6)'],
+                options: [
+                    '=SUMIF(B2:B6;"IT";C2:C6)',
+                    '=COUNTIF(B2:B6;"IT";C2:C6)',
+                    '=SUM(B2:B6;"IT")',
+                    '=SUMIF(C2:C6;"IT";B2:B6)'
+                ],
+                explanationCorrect: "Luar biasa! <strong>=SUMIF(B2:B6;\"IT\";C2:C6)</strong> mencocokkan kriteria \"IT\" pada kolom B, lalu menjumlahkan angka yang sejajar di kolom C (1,5 jt + 2,2 jt + 1,3 jt = <strong>Rp 5.000.000</strong>).",
+                explanationWrong: "Urutan argumen fungsi SUMIF adalah: <code>=SUMIF(rentang_kriteria; kriteria; rentang_yang_dijumlahkan)</code>. Jadi rentang divisi (<code>B2:B6</code>) ditulis lebih dulu sebelum rentang nominal (<code>C2:C6</code>)."
+            },
+            {
+                id: 9,
+                difficulty: "Mahir",
+                topic: "Fungsi VLOOKUP (Dasar)",
+                xpReward: 180,
+                fileName: "Kasir_Toko_Elektronik.xlsx",
+                clientName: "Mas Kevin",
+                clientRole: "Admin Kasir Toko",
+                clientAvatar: "🧑‍💼",
+                problemText: "Di sel <code class='bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono-code font-bold'>B2</code>, kami ingin menampilkan <strong>Nama Produk</strong> secara otomatis berdasarkan <strong>Kode Barang</strong> di sel <code>A2</code> dengan mencarinya pada <strong>Tabel Referensi <code>D2:F4</code></strong> (kolom ke-2 adalah Nama Produk).",
+                targetCell: "B2",
+                headers: ["A", "B", "C", "D", "E", "F"],
+                rows: [
+                    ["Kode Beli", "Nama Produk", "", "Ref Kode", "Nama Barang", "Harga"],
+                    ["K-02", "?", "", "K-01", "Mouse Wireless", "150.000"],
+                    ["", "", "", "K-02", "Keyboard Mekanik", "450.000"],
+                    ["", "", "", "K-03", "Headset Gaming", "320.000"]
+                ],
+                solvedValue: "Keyboard Mekanik",
+                correctFormula: "=VLOOKUP(A2;D2:F4;2;FALSE)",
+                acceptedFormulas: ["=VLOOKUP(A2;D2:F4;2;FALSE)", "=VLOOKUP(A2,D2:F4,2,FALSE)", "=VLOOKUP(A2;$D$2:$F$4;2;FALSE)", "=VLOOKUP(A2,$D$2:$F$4,2,FALSE)"],
+                options: [
+                    "=VLOOKUP(A2;D2:F4;2;FALSE)",
+                    "=VLOOKUP(A2;D2:F4;3;FALSE)",
+                    "=HLOOKUP(A2;D2:F4;2;FALSE)",
+                    "=VLOOKUP(D2:F4;A2;2;FALSE)"
+                ],
+                explanationCorrect: "Brilian! <strong>=VLOOKUP(A2;D2:F4;2;FALSE)</strong> mencari kode <code>K-02</code> pada kolom pertama tabel referensi (D2:F4), lalu mengambil nilai dari <strong>kolom ke-2</strong> (Nama Barang) secara persis (<code>FALSE</code>), yaitu <strong>Keyboard Mekanik</strong>.",
+                explanationWrong: "Struktur VLOOKUP adalah <code>=VLOOKUP(nilai_kunci; tabel_referensi; nomor_kolom; FALSE)</code>. Karena Nama Barang berada pada kolom ke-2 dari tabel referensi <code>D2:F4</code>, gunakan angka <code>2</code>: <code>=VLOOKUP(A2;D2:F4;2;FALSE)</code>."
+            },
+            {
+                id: 10,
+                difficulty: "Master",
+                topic: "Kombinasi / VLOOKUP Harga",
+                xpReward: 200,
+                fileName: "Invoice_Pelanggan_VIP.xlsx",
+                clientName: "Direktur Utama",
+                clientRole: "Pimpinan Kantor Layanan Data",
+                clientAvatar: "👔",
+                problemText: "Ujian terakhir menuju gelar Data Master! Ambil <strong>Harga Satuan</strong> (kolom ke-3 pada tabel referensi <code>D2:F4</code>) untuk kode barang di sel <code>A2</code>, lalu tampilkan hasilnya di sel <code class='bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono-code font-bold'>C2</code>!",
+                targetCell: "C2",
+                headers: ["A", "B", "C", "D", "E", "F"],
+                rows: [
+                    ["Kode Beli", "Nama Produk", "Harga Satuan", "Ref Kode", "Nama Barang", "Harga"],
+                    ["K-03", "Headset Gaming", "?", "K-01", "Mouse Wireless", "150.000"],
+                    ["", "", "", "K-02", "Keyboard Mekanik", "450.000"],
+                    ["", "", "", "K-03", "Headset Gaming", "320.000"]
+                ],
+                solvedValue: "320.000",
+                correctFormula: "=VLOOKUP(A2;D2:F4;3;FALSE)",
+                acceptedFormulas: ["=VLOOKUP(A2;D2:F4;3;FALSE)", "=VLOOKUP(A2,D2:F4,3,FALSE)", "=VLOOKUP(A2;$D$2:$F$4;3;FALSE)", "=VLOOKUP(A2,$D$2:$F$4,3,FALSE)"],
+                options: [
+                    "=VLOOKUP(A2;D2:F4;2;FALSE)",
+                    "=VLOOKUP(A2;D2:F4;3;FALSE)",
+                    "=SUMIF(D2:D4;A2;F2:F4)",
+                    "=IF(A2=\"K-03\";320000;0)"
+                ],
+                explanationCorrect: "Sempurna! Dengan mengganti indeks kolom menjadi <strong>3</strong> pada <strong>=VLOOKUP(A2;D2:F4;3;FALSE)</strong>, sistem mengambil kolom Harga dari tabel referensi dan menghasilkan <strong>320.000</strong>. Kamu resmi layak menyandang gelar tertinggi!",
+                explanationWrong: "Pada tabel referensi <code>D2:F4</code>: Kolom 1 = Ref Kode (D), Kolom 2 = Nama Barang (E), dan Kolom 3 = Harga (F). Jadi untuk mengambil Harga, gunakan indeks kolom <code>3</code>: <code>=VLOOKUP(A2;D2:F4;3;FALSE)</code>."
+            }
+        ];
+
+        /**
+         * STATE PERMAINAN
+         */
+        let gameState = {
+            playerName: "Peserta",
+            currentCaseIndex: 0,
+            xp: 0,
+            hearts: 3,
+            solvedCount: 0,
+            inputMode: "choice", // 'choice' atau 'manual'
+            isCaseAnswered: false,
+            selectedOption: null
+        };
+
+        /**
+         * EFEK SUARA SINTETIS MENGGUNAKAN TONE.JS (Tanpa File Audio Eksternal)
+         */
+        function playSound(type) {
+            try {
+                if (typeof Tone === "undefined") return;
+                if (Tone.context.state !== "running") {
+                    Tone.start();
+                }
+                const synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -10;
+
+                if (type === "click") {
+                    synth.triggerAttackRelease("C5", "32n");
+                } else if (type === "correct") {
+                    const now = Tone.now();
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.08);
+                    synth.triggerAttackRelease("G5", "8n", now + 0.16);
+                } else if (type === "wrong") {
+                    const now = Tone.now();
+                    synth.triggerAttackRelease("E3", "8n", now);
+                    synth.triggerAttackRelease("C3", "4n", now + 0.12);
+                } else if (type === "victory") {
+                    const now = Tone.now();
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.1);
+                    synth.triggerAttackRelease("G5", "16n", now + 0.2);
+                    synth.triggerAttackRelease("C6", "4n", now + 0.3);
+                }
+            } catch (e) {
+                // Abaikan jika browser memblokir audio konteks
+            }
+        }
+
+        /**
+         * MENDAPATKAN OBJEK KARIER SAAT INI BERDASARKAN XP
+         */
+        function getCurrentCareer(xp) {
+            for (let i = CAREER_RANKS.length - 1; i >= 0; i--) {
+                if (xp >= CAREER_RANKS[i].minXP) {
+                    return { rank: CAREER_RANKS[i], index: i };
+                }
+            }
+            return { rank: CAREER_RANKS[0], index: 0 };
+        }
+
+        /**
+         * MEMPERBARUI TAMPILAN HUD (Skor, Hati, Progress Bar Karier)
+         */
+        function updateHUD() {
+            const { rank, index } = getCurrentCareer(gameState.xp);
+            const nextRank = CAREER_RANKS[index + 1];
+
+            // Nama & Nomor Kasus
+            document.getElementById("hud-player-name").textContent = gameState.playerName;
+            document.getElementById("hud-case-num").textContent = Math.min(gameState.currentCaseIndex + 1, CASE_STUDIES.length);
+            document.getElementById("hud-case-total").textContent = CASE_STUDIES.length;
+            document.getElementById("hud-case-num-mobile").textContent = Math.min(gameState.currentCaseIndex + 1, CASE_STUDIES.length);
+            document.getElementById("hud-case-total-mobile").textContent = CASE_STUDIES.length;
+
+            // Karier & XP
+            document.getElementById("hud-rank-icon").textContent = rank.icon;
+            document.getElementById("hud-rank-title").textContent = rank.title;
+            document.getElementById("hud-rank-mobile").textContent = `${rank.icon} ${rank.title}`;
+            document.getElementById("hud-xp").textContent = gameState.xp;
+            document.getElementById("hud-xp-mobile").textContent = gameState.xp;
+
+            let progressPercent = 100;
+            if (nextRank) {
+                const range = nextRank.minXP - rank.minXP;
+                const currentInRank = gameState.xp - rank.minXP;
+                progressPercent = Math.min(100, Math.max(0, (currentInRank / range) * 100));
+                document.getElementById("hud-next-xp").textContent = `/ ${nextRank.minXP}`;
+            } else {
+                document.getElementById("hud-next-xp").textContent = "(MAX)";
+            }
+
+            document.getElementById("hud-xp-bar").style.width = `${progressPercent}%`;
+            document.getElementById("hud-xp-bar-mobile").style.width = `${progressPercent}%`;
+
+            // Hati (Kepuasan Klien)
+            const heartsContainer = document.getElementById("hud-hearts");
+            let heartsHTML = "";
+            for (let i = 0; i < 3; i++) {
+                if (i < gameState.hearts) {
+                    heartsHTML += `<span class="transition-transform duration-300 scale-100">❤️</span>`;
+                } else {
+                    heartsHTML += `<span class="opacity-30 grayscale transition-all duration-300">🖤</span>`;
+                }
+            }
+            heartsContainer.innerHTML = heartsHTML;
+
+            // Update Daftar Tangga Karier di Sidebar
+            const ladderList = document.getElementById("career-ladder-list");
+            ladderList.innerHTML = CAREER_RANKS.map((r, idx) => {
+                const isCurrent = idx === index;
+                const isUnlocked = gameState.xp >= r.minXP;
+                return `
+                    <li class="flex items-center justify-between px-3 py-2 rounded-xl border ${
+                        isCurrent
+                            ? "bg-emerald-50 border-emerald-300 text-emerald-900 font-bold"
+                            : isUnlocked
+                            ? "bg-slate-50 border-slate-200 text-slate-700"
+                            : "bg-white border-slate-100 text-slate-400"
+                    }">
+                        <span class="flex items-center gap-2">
+                            <span>${r.icon}</span>
+                            <span>${r.title}</span>
+                        </span>
+                        <span class="font-mono-code text-[11px]">${r.minXP}+ XP</span>
+                    </li>
+                `;
+            }).join("");
+        }
+
+        /**
+         * MEMUAT STUDI KASUS KE LAYAR
+         */
+        function loadCase(index) {
+            const currentCase = CASE_STUDIES[index];
+            gameState.isCaseAnswered = false;
+            gameState.selectedOption = null;
+
+            // Sembunyikan panel feedback, tampilkan panel jawaban
+            document.getElementById("feedback-panel").classList.add("hidden");
+            document.getElementById("answer-panel").classList.remove("hidden");
+
+            // Isi Info Klien
+            document.getElementById("client-avatar").textContent = currentCase.clientAvatar;
+            document.getElementById("client-name").textContent = currentCase.clientName;
+            document.getElementById("client-role").textContent = currentCase.clientRole;
+            document.getElementById("case-topic-tag").textContent = `Fokus: ${currentCase.topic} (+${currentCase.xpReward} XP)`;
+            document.getElementById("client-problem-text").innerHTML = currentCase.problemText;
+            document.getElementById("target-cell-badge").textContent = currentCase.targetCell;
+            document.getElementById("sheet-filename").textContent = currentCase.fileName;
+
+            // Badge Tingkat Kesulitan
+            const diffBadge = document.getElementById("case-difficulty-badge");
+            diffBadge.textContent = `Tingkat: ${currentCase.difficulty}`;
+            if (currentCase.difficulty === "Mudah") {
+                diffBadge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+            } else if (currentCase.difficulty === "Menengah") {
+                diffBadge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30";
+            } else {
+                diffBadge.className = "text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30";
+            }
+
+            // Reset Formula Bar
+            document.getElementById("active-cell-indicator").textContent = currentCase.targetCell;
+            const formulaDisplay = document.getElementById("formula-bar-display");
+            formulaDisplay.textContent = "Pilih atau ketik rumus di bawah...";
+            formulaDisplay.className = "text-slate-400 italic";
+            document.getElementById("manual-formula-input").value = "";
+
+            // Render Tabel Spreadsheet
+            renderSpreadsheet(currentCase);
+
+            // Render Pilihan Rumus (diacak urutannya agar menantang)
+            renderOptions(currentCase);
+
+            updateHUD();
+        }
+
+        /**
+         * MERENDER TABEL SPREADSHEET INTERAKTIF
+         */
+        function renderSpreadsheet(caseData) {
+            const table = document.getElementById("spreadsheet-grid");
+            let html = "<thead><tr><th class='sheet-row-header'></th>";
+
+            // Header Kolom (A, B, C, ...)
+            caseData.headers.forEach(col => {
+                html += `<th class="sheet-col-header">${col}</th>`;
+            });
+            html += "</tr></thead><tbody>";
+
+            // Baris Data (1, 2, 3, ...)
+            caseData.rows.forEach((row, rIdx) => {
+                const rowNum = rIdx + 1;
+                html += `<tr><td class="sheet-row-header">${rowNum}</td>`;
+
+                row.forEach((cellVal, cIdx) => {
+                    const colLetter = caseData.headers[cIdx];
+                    const cellCoord = `${colLetter}${rowNum}`;
+                    const isHeaderRow = rIdx === 0;
+                    const isTarget = cellCoord === caseData.targetCell;
+
+                    // Deteksi apakah nilai berupa angka/mata uang untuk rata kanan
+                    const isNumeric = /^[\d.,]+$/.test(cellVal.trim());
+
+                    let cellClasses = "cursor-pointer hover:bg-slate-50 ";
+                    if (isHeaderRow) {
+                        cellClasses += "bg-slate-100/80 font-bold text-slate-700 ";
+                    } else if (isTarget) {
+                        cellClasses += "target-cell font-mono-code text-center ";
+                    } else if (isNumeric) {
+                        cellClasses += "font-mono-code text-right text-slate-700 ";
+                    } else {
+                        cellClasses += "text-slate-700 ";
+                    }
+
+                    html += `<td id="cell-${cellCoord}" data-coord="${cellCoord}" class="${cellClasses}" onclick="inspectCell('${cellCoord}', '${cellVal.replace(/'/g, "\\'")}')">${cellVal}</td>`;
+                });
+
+                html += "</tr>";
+            });
+
+            html += "</tbody>";
+            table.innerHTML = html;
+        }
+
+        /**
+         * INSPEKSI SEL SAAT DIKLIK PEMAIN
+         */
+        function inspectCell(coord, val) {
+            if (gameState.isCaseAnswered) return;
+            playSound("click");
+            const currentCase = CASE_STUDIES[gameState.currentCaseIndex];
+            document.getElementById("active-cell-indicator").textContent = coord;
+            const formulaDisplay = document.getElementById("formula-bar-display");
+
+            if (coord === currentCase.targetCell) {
+                formulaDisplay.textContent = gameState.selectedOption || "Menunggu rumus untuk sel target...";
+                formulaDisplay.className = gameState.selectedOption ? "text-emerald-700 font-bold" : "text-emerald-600 italic";
+            } else {
+                formulaDisplay.textContent = val === "" ? "(Sel Kosong)" : val;
+                formulaDisplay.className = "text-slate-700";
+            }
+        }
+
+        /**
+         * MERENDER TOMBOL PILIHAN RUMUS
+         */
+        function renderOptions(caseData) {
+            const container = document.getElementById("choice-input-container");
+            // Salin dan acak pilihan
+            const shuffled = [...caseData.options].sort(() => Math.random() - 0.5);
+
+            container.innerHTML = shuffled.map(opt => {
+                const escapedOpt = opt.replace(/"/g, "&quot;");
+                return `
+                    <button type="button" onclick="handleFormulaSubmit('${escapedOpt}')"
+                        onmouseenter="previewFormulaInBar('${escapedOpt}')"
+                        class="group text-left p-3.5 rounded-xl border-2 border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/60 transition flex items-center justify-between gap-2 cursor-pointer">
+                        <code class="font-mono-code font-bold text-xs sm:text-sm text-slate-800 group-hover:text-emerald-800">${opt}</code>
+                        <span class="text-xs font-semibold text-slate-400 group-hover:text-emerald-600">Pilih →</span>
+                    </button>
+                `;
+            }).join("");
+        }
+
+        /**
+         * PRATINJAU RUMUS DI FORMULA BAR SAAT HOVER
+         */
+        function previewFormulaInBar(formula) {
+            if (gameState.isCaseAnswered) return;
+            const currentCase = CASE_STUDIES[gameState.currentCaseIndex];
+            document.getElementById("active-cell-indicator").textContent = currentCase.targetCell;
+            const formulaDisplay = document.getElementById("formula-bar-display");
+            formulaDisplay.textContent = formula;
+            formulaDisplay.className = "text-emerald-700 font-semibold";
+        }
+
+        /**
+         * NORMALISASI RUMUS UNTUK PENGECEKAN JAWABAN MANUAL
+         */
+        function normalizeFormula(str) {
+            return str
+                .trim()
+                .toUpperCase()
+                .replace(/\s+/g, "") // Hapus semua spasi
+                .replace(/,/g, ";"); // Seragamkan koma menjadi titik koma
+        }
+
+        /**
+         * MEMPROSES JAWABAN PEMAIN (BAIK PILIHAN MAUPUN KETIK MANUAL)
+         */
+        function handleFormulaSubmit(submittedRaw) {
+            if (gameState.isCaseAnswered) return;
+
+            const currentCase = CASE_STUDIES[gameState.currentCaseIndex];
+            const cleanInput = submittedRaw.trim();
+
+            if (!cleanInput) {
+                showToast("Silakan masukkan atau pilih rumus terlebih dahulu!");
+                return;
+            }
+
+            const normalizedInput = normalizeFormula(cleanInput);
+            const isCorrect = currentCase.acceptedFormulas.some(
+                acc => normalizeFormula(acc) === normalizedInput
+            );
+
+            gameState.isCaseAnswered = true;
+            gameState.selectedOption = cleanInput;
+
+            // Perbarui Formula Bar & Sel Target
+            document.getElementById("active-cell-indicator").textContent = currentCase.targetCell;
+            const formulaDisplay = document.getElementById("formula-bar-display");
+            const targetCellEl = document.getElementById(`cell-${currentCase.targetCell}`);
+
+            // Sembunyikan panel input, tampilkan panel feedback
+            document.getElementById("answer-panel").classList.add("hidden");
+            const fbPanel = document.getElementById("feedback-panel");
+            fbPanel.classList.remove("hidden");
+
+            const fbIcon = document.getElementById("feedback-icon");
+            const fbTitle = document.getElementById("feedback-title");
+            const fbPoints = document.getElementById("feedback-points-badge");
+            const fbExplanation = document.getElementById("feedback-explanation");
+            const fbCellCoord = document.getElementById("fb-cell-coord");
+            const fbAppliedFormula = document.getElementById("fb-applied-formula");
+            const nextBtnText = document.getElementById("next-case-btn-text");
+
+            fbCellCoord.textContent = currentCase.targetCell;
+
+            if (isCorrect) {
+                // JAWABAN BENAR
+                playSound("correct");
+                gameState.xp += currentCase.xpReward;
+                gameState.solvedCount += 1;
+
+                // Isi nilai hasil kalkulasi otomatis ke sel target!
+                targetCellEl.textContent = currentCase.solvedValue;
+                targetCellEl.classList.remove("target-cell");
+                targetCellEl.classList.add("target-cell-solved");
+
+                formulaDisplay.textContent = cleanInput;
+                formulaDisplay.className = "text-emerald-700 font-bold";
+
+                fbPanel.className = "rounded-2xl shadow-md border-2 border-emerald-400 bg-emerald-50/90 p-5 animate-pop-in";
+                fbIcon.className = "w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center text-2xl shrink-0";
+                fbIcon.textContent = "✅";
+                fbTitle.className = "font-extrabold text-base sm:text-lg text-emerald-900";
+                fbTitle.textContent = "Tepat Sekali! Klien Sangat Puas!";
+                fbPoints.className = "text-xs font-extrabold px-3 py-1 rounded-full bg-emerald-600 text-white";
+                fbPoints.textContent = `+${currentCase.xpReward} XP`;
+                fbExplanation.innerHTML = `<p class="text-emerald-950">${currentCase.explanationCorrect}</p>`;
+                fbAppliedFormula.textContent = cleanInput;
+                fbAppliedFormula.className = "font-mono-code font-bold text-emerald-800 bg-emerald-200/70 px-2.5 py-1 rounded-md";
+
+            } else {
+                // JAWABAN KELIRU
+                playSound("wrong");
+                gameState.hearts = Math.max(0, gameState.hearts - 1);
+
+                // Tampilkan #ERROR! sesaat lalu tunjukkan hasil rumus yang benar sebagai pembelajaran
+                targetCellEl.textContent = `#ERR → ${currentCase.solvedValue}`;
+                targetCellEl.classList.remove("target-cell");
+                targetCellEl.classList.add("target-cell-error");
+
+                formulaDisplay.textContent = `${cleanInput}  (Koreksi: ${currentCase.correctFormula})`;
+                formulaDisplay.className = "text-rose-700 font-bold";
+
+                fbPanel.className = "rounded-2xl shadow-md border-2 border-rose-400 bg-rose-50/95 p-5 animate-pop-in";
+                fbIcon.className = "w-12 h-12 rounded-2xl bg-rose-600 text-white flex items-center justify-center text-2xl shrink-0";
+                fbIcon.textContent = "💡";
+                fbTitle.className = "font-extrabold text-base sm:text-lg text-rose-900";
+                fbTitle.textContent = "Kurang Tepat! Kepuasan Klien Berkurang (-1 ❤️)";
+                fbPoints.className = "text-xs font-extrabold px-3 py-1 rounded-full bg-rose-600 text-white";
+                fbPoints.textContent = "0 XP";
+                fbExplanation.innerHTML = `
+                    <p class="text-rose-950">Jawabanmu: <code class="font-mono-code bg-rose-200/70 px-1.5 py-0.5 rounded font-bold">${cleanInput}</code></p>
+                    <p class="text-rose-950 mt-1">${currentCase.explanationWrong}</p>
+                `;
+                fbAppliedFormula.textContent = currentCase.correctFormula;
+                fbAppliedFormula.className = "font-mono-code font-bold text-rose-900 bg-rose-200/70 px-2.5 py-1 rounded-md";
+            }
+
+            updateHUD();
+
+            // Tentukan label tombol lanjut
+            if (gameState.hearts <= 0) {
+                nextBtnText.textContent = "Lihat Evaluasi Akhir";
+            } else if (gameState.currentCaseIndex >= CASE_STUDIES.length - 1) {
+                nextBtnText.textContent = "Selesaikan Shift & Lihat Sertifikat";
+            } else {
+                nextBtnText.textContent = "Lanjut ke Klien Berikutnya";
+            }
+        }
+
+        /**
+         * MENAMPILKAN NOTIFIKASI RINGAN (PENGGANTI ALERT)
+         */
+        function showToast(message) {
+            const toast = document.createElement("div");
+            toast.className = "fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-3 rounded-xl shadow-lg animate-pop-in";
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 2600);
+        }
+
+        /**
+         * MENAMPILKAN MODAL AKHIR PERMAINAN (MENANG ATAU KEHABISAN HATI)
+         */
+        function showEndModal(isGameOverByHearts) {
+            const modal = document.getElementById("end-modal");
+            const header = document.getElementById("end-modal-header");
+            const emoji = document.getElementById("end-modal-emoji");
+            const title = document.getElementById("end-modal-title");
+            const subtitle = document.getElementById("end-modal-subtitle");
+
+            const { rank } = getCurrentCareer(gameState.xp);
+
+            if (isGameOverByHearts) {
+                playSound("wrong");
+                header.className = "p-6 sm:p-8 text-center text-white bg-gradient-to-br from-rose-600 to-slate-800";
+                emoji.textContent = "💔";
+                title.textContent = "Kepuasan Klien Habis!";
+                subtitle.textContent = "Jangan menyerah! Setiap kesalahan adalah bagian dari proses belajar menguasai spreadsheet.";
+            } else {
+                playSound("victory");
+                header.className = "p-6 sm:p-8 text-center text-white bg-gradient-to-br from-emerald-600 to-teal-700";
+                emoji.textContent = "🏆";
+                title.textContent = "Shift Kerja Tuntas!";
+                subtitle.textContent = "Selamat! Kamu telah menyelesaikan seluruh studi kasus klien hari ini.";
+            }
+
+            document.getElementById("cert-player-name").textContent = gameState.playerName;
+            document.getElementById("cert-rank-badge").textContent = `${rank.icon} ${rank.title}`;
+            document.getElementById("cert-total-xp").textContent = `${gameState.xp} XP`;
+            document.getElementById("cert-cases-solved").textContent = `${gameState.solvedCount} / ${CASE_STUDIES.length}`;
+            document.getElementById("cert-hearts-left").textContent = `${gameState.hearts} ❤️`;
+
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        /**
+         * MERESET DAN MEMULAI PERMAINAN BARU
+         */
+        function startOrRestartGame() {
+            const nameInput = document.getElementById("player-name-input").value.trim();
+            if (nameInput) {
+                gameState.playerName = nameInput;
+            }
+
+            gameState.currentCaseIndex = 0;
+            gameState.xp = 0;
+            gameState.hearts = 3;
+            gameState.solvedCount = 0;
+            gameState.isCaseAnswered = false;
+
+            document.getElementById("welcome-screen").classList.add("hidden");
+            document.getElementById("end-modal").classList.add("hidden");
+            document.getElementById("end-modal").classList.remove("flex");
+
+            playSound("click");
+            loadCase(0);
+        }
+
+        /**
+         * EVENT LISTENERS ANTARMUKA
+         */
+        document.addEventListener("DOMContentLoaded", () => {
+            // Tombol Mulai dari Layar Pembuka
+            document.getElementById("start-game-btn").addEventListener("click", startOrRestartGame);
+
+            // Enter di input nama
+            document.getElementById("player-name-input").addEventListener("keypress", (e) => {
+                if (e.key === "Enter") startOrRestartGame();
+            });
+
+            // Toggle Mode Pilihan vs Ketik Manual
+            const choiceBtn = document.getElementById("mode-choice-btn");
+            const manualBtn = document.getElementById("mode-manual-btn");
+            const choiceContainer = document.getElementById("choice-input-container");
+            const manualContainer = document.getElementById("manual-input-container");
+
+            choiceBtn.addEventListener("click", () => {
+                playSound("click");
+                gameState.inputMode = "choice";
+                choiceBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition cursor-pointer";
+                manualBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer";
+                choiceContainer.classList.remove("hidden");
+                manualContainer.classList.add("hidden");
+            });
+
+            manualBtn.addEventListener("click", () => {
+                playSound("click");
+                gameState.inputMode = "manual";
+                manualBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition cursor-pointer";
+                choiceBtn.className = "px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-800 transition cursor-pointer";
+                manualContainer.classList.remove("hidden");
+                choiceContainer.classList.add("hidden");
+                document.getElementById("manual-formula-input").focus();
+            });
+
+            // Submit Jawaban Ketik Manual
+            document.getElementById("submit-manual-btn").addEventListener("click", () => {
+                const val = document.getElementById("manual-formula-input").value;
+                handleFormulaSubmit(val);
+            });
+
+            document.getElementById("manual-formula-input").addEventListener("keypress", (e) => {
+                if (e.key === "Enter") {
+                    const val = document.getElementById("manual-formula-input").value;
+                    handleFormulaSubmit(val);
+                }
+            });
+
+            // Sinkronisasi ketikan manual ke Formula Bar
+            document.getElementById("manual-formula-input").addEventListener("input", (e) => {
+                if (gameState.isCaseAnswered) return;
+                const currentCase = CASE_STUDIES[gameState.currentCaseIndex];
+                document.getElementById("active-cell-indicator").textContent = currentCase.targetCell;
+                const formulaDisplay = document.getElementById("formula-bar-display");
+                formulaDisplay.textContent = e.target.value || "Mengetik rumus...";
+                formulaDisplay.className = "text-emerald-700 font-semibold";
+            });
+
+            // Tombol Lanjut Kasus Berikutnya
+            document.getElementById("next-case-btn").addEventListener("click", () => {
+                playSound("click");
+                if (gameState.hearts <= 0) {
+                    showEndModal(true);
+                    return;
+                }
+
+                if (gameState.currentCaseIndex < CASE_STUDIES.length - 1) {
+                    gameState.currentCaseIndex += 1;
+                    loadCase(gameState.currentCaseIndex);
+                } else {
+                    showEndModal(false);
+                }
+            });
+
+            // Modal Panduan Rumus (Cheat Sheet)
+            const guideModal = document.getElementById("guide-modal");
+            document.getElementById("open-guide-btn").addEventListener("click", () => {
+                playSound("click");
+                guideModal.classList.remove("hidden");
+                guideModal.classList.add("flex");
+            });
+
+            const closeGuide = () => {
+                playSound("click");
+                guideModal.classList.add("hidden");
+                guideModal.classList.remove("flex");
+            };
+            document.getElementById("close-guide-btn").addEventListener("click", closeGuide);
+            document.getElementById("close-guide-btn-bottom").addEventListener("click", closeGuide);
+
+            // Tombol Main Ulang
+            document.getElementById("restart-game-btn").addEventListener("click", startOrRestartGame);
+        });
+    </script>
+</body>
+</html>
